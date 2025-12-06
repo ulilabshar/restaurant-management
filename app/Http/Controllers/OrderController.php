@@ -9,6 +9,7 @@ use App\Models\Restaurant;
 use App\Models\Restoran;
 use App\Models\TableRestaurant;
 use App\Services\PaymentGatewayService;
+use App\Services\LoyaltyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -16,10 +17,13 @@ use Illuminate\Support\Facades\Log;
 class OrderController extends Controller
 {
     protected $paymentService;
+    protected $loyaltyService;
 
     public function __construct(PaymentGatewayService $paymentService)
     {
         $this->paymentService = $paymentService;
+        // LoyaltyService injected via service container
+        $this->loyaltyService = app(LoyaltyService::class);
     }
 
     public function create(Restoran $restaurant)
@@ -178,6 +182,14 @@ public function webhook(Request $request)
                 'order_id' => $order->order_id,
                 'amount' => $order->total_amount,
             ]);
+            // 🔹 Tambahkan poin loyalty berdasarkan total yang dibayar
+            try {
+                if ($order->customer_id) {
+                    $this->loyaltyService->addPoints($order->customer_id, $order->total_amount);
+                }
+            } catch (\Exception $e) {
+                Log::error('Failed to add loyalty points', ['order_id' => $order->order_id, 'error' => $e->getMessage()]);
+            }
             break;
 
         case 'payment.failed':

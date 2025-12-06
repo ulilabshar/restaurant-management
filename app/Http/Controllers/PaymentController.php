@@ -15,8 +15,16 @@ use Stringable;
 
 use function Symfony\Component\Clock\now;
 
+use App\Services\LoyaltyService;
+
 class PaymentController extends Controller
 {
+    protected $loyaltyService;
+
+    public function __construct(LoyaltyService $loyaltyService)
+    {
+        $this->loyaltyService = $loyaltyService;
+    }
     public function process(Request $request)
     {
         // 🔹 Ambil data dari session
@@ -53,8 +61,13 @@ class PaymentController extends Controller
         }
 
         // dd($cart);
-        // 🔹 Hitung total harga pesanan
+        // 🔹 Hitung total harga pesanan (sebelum diskon)
         $totalAmount = collect($cart)->sum(fn($item) => $item['price'] * $item['quantity']);
+
+        // 🔹 Pastikan loyalty record ada dan ambil discount (jika ada)
+        $loyaltyInfo = $this->loyaltyService->getCustomerLoyalty($customer->phone);
+        $discount = $loyaltyInfo['discount'] ?? 0;
+        $finalAmount = max($totalAmount - $discount, 0);
         // dd($totalAmount);
 
         // 🔹 Cek stok setiap produk
@@ -68,7 +81,7 @@ class PaymentController extends Controller
 
         $expiredHours = (int) config('services.payment.expired_hours', 24);
 
-        // 🔹 Simpan order ke database
+        // 🔹 Simpan order ke database (simpan loyalty_discount dan total final)
         $order = Order::create([
             'customer_id'     => $customer->customer_id,
             'restaurant_id'   => 1,
@@ -76,7 +89,8 @@ class PaymentController extends Controller
             'order_type'      => $request->input('takeaway', 'dine-in'),
             'order_date'      => now(),
             'status'          => 'pending',
-            'total_amount'    => $totalAmount,
+            'total_amount'    => $finalAmount,
+            'loyalty_discount'=> $discount,
             'notes'           => $request->input('note'),
             'payment_status'  => 'pending',
             'payment_method'  => 'virtual_account',
@@ -140,7 +154,7 @@ class PaymentController extends Controller
                 session(['payment' => [
                     'order'     => $order->toArray(),
                     'cart'      => $cart,
-                    'total'     => $totalAmount,
+                    'total'     => $finalAmount,
                     'va_number' => $data['data']['va_number'] ?? null,
                     'name'      => $customer->name,
                     'payment_url' => $data['data']['payment_url'] ?? null

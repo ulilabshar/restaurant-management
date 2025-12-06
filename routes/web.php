@@ -56,8 +56,17 @@ Route::get('/order/success', [LandingController::class, 'success'])->name('landi
 Route::get('/login', fn() => view('auth.login'))
     ->name('login');
 
+use App\Http\Controllers\CheckoutLoyaltyController;
+
 Route::post('/payment/process', [PaymentController::class, 'process'])->name('payment.process');
 Route::get('/payment/waiting', [PaymentController::class, 'waiting'])->name('payment.waiting');
+
+// =====================================================
+// 🔹 RUTE LOYALTY & CHECKOUT
+// =====================================================
+Route::post('/checkout/verify-phone', [CheckoutLoyaltyController::class, 'verifyPhone'])->name('checkout.verifyPhone');
+Route::post('/checkout/process', [CheckoutLoyaltyController::class, 'processCheckout'])->name('checkout.process');
+Route::get('/checkout-loyalty', [CheckoutLoyaltyController::class, 'index'])->name('checkout.loyalty');
 // =====================================================
 // 🔹 RUTE OTENTIKASI (bawaan Laravel Breeze / Jetstream / Fortify)
 // =====================================================

@@ -28,19 +28,34 @@
             </div>
 
             <!-- Total -->
-            <div class="flex justify-between mt-4 text-lg font-bold">
-                <span>Total:</span>
-                <span>
-                    Rp {{ number_format(collect($cart)->sum(fn($i) => $i['price'] * $i['quantity']), 0, ',', '.') }}
-                </span>
-            </div>
+                <div class="flex flex-col gap-2 mt-4 text-lg font-bold text-right">
+                    <div class="flex justify-between font-medium">
+                        <span>Subtotal:</span>
+                        <span>Rp {{ number_format($subtotal ?? collect($cart)->sum(fn($i) => $i['price'] * $i['quantity']), 0, ',', '.') }}</span>
+                    </div>
+
+                    <div class="flex justify-between text-green-700">
+                        <span>Diskon Loyalitas:</span>
+                        <span>- Rp {{ number_format($discount ?? 0, 0, ',', '.') }}</span>
+                    </div>
+
+                    <div class="flex justify-between text-xl font-bold">
+                        <span>Total:</span>
+                        <span>Rp {{ number_format($final ?? (collect($cart)->sum(fn($i) => $i['price'] * $i['quantity'])), 0, ',', '.') }}</span>
+                    </div>
+                </div>
         @else
             <p class="mt-4 text-gray-500">Keranjang kosong.</p>
         @endif
 
         <!-- ✅ Form Konfirmasi -->
-        <form action="{{ route('payment.process') }}" method="POST" class="mt-6">
+            <form action="{{ route('payment.process') }}" method="POST" class="mt-6">
             @csrf
+
+                {{-- Kirim ulang values ke session/handler jika perlu --}}
+                <input type="hidden" name="subtotal" value="{{ $subtotal ?? '' }}">
+                <input type="hidden" name="loyalty_discount" value="{{ $discount ?? 0 }}">
+                <input type="hidden" name="final_total" value="{{ $final ?? '' }}">
 
             <!-- Pilihan Dine-In / Takeaway -->
             <div class="text-left">

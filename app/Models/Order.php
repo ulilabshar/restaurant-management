@@ -26,16 +26,22 @@ class Order extends Model
      */
     protected $fillable = [
         'restaurant_id',
+        'customer_id',
         'reservation_id',
         'order_type',
         'order_date',
         'total_amount',
+        'loyalty_discount',
         'status',
     ];
 
     /**
      * Relasi ke Customer (Many to One)
      */
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'customer_id');
+    }
 
     /**
      * Relasi ke Restaurant (Many to One)
