@@ -48,12 +48,26 @@ class PaymentController extends Controller
                 'phone' => $orderData['phone'],
             ]);
         } else {
-            // Pastikan data customer tetap up-to-date (tidak menyebabkan duplikasi)
-            $customer->update([
-                'email' => $orderData['email'],
-                'name'  => $orderData['name'],
-                'phone' => $orderData['phone'],
-            ]);
+            // Pastikan data customer tetap up-to-date tetapi hindari konflik unik pada kolom `phone`.
+            // Selalu perbarui `name` dan `email`. Hanya perbarui `phone` jika tidak dipakai oleh customer lain.
+            $customer->name = $orderData['name'];
+            $customer->email = $orderData['email'];
+
+            $newPhone = $orderData['phone'] ?? null;
+            if (! empty($newPhone) && $newPhone !== $customer->phone) {
+                $phoneConflict = Customer::where('phone', $newPhone)
+                    ->where('customer_id', '!=', $customer->customer_id)
+                    ->first();
+
+                if (! $phoneConflict) {
+                    $customer->phone = $newPhone;
+                } else {
+                    // Jangan lakukan update phone jika sudah dipakai customer lain — catat untuk debugging
+                    Log::warning("Skip updating phone for customer {$customer->customer_id}: phone {$newPhone} already used by customer {$phoneConflict->customer_id}");
+                }
+            }
+
+            $customer->save();
         }
 
         // 🔹 Buat reservasi otomatis berdasarkan nomor meja
