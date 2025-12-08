@@ -2,37 +2,55 @@
 
 namespace Database\Seeders;
 
+use App\Models\Order;
+use App\Models\OrderDetail;
+use App\Models\Customer;
+use App\Models\Menu;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Faker\Factory as Faker;
 
 class OrderSeeder extends Seeder
 {
     public function run(): void
     {
-        $faker = Faker::create();
-        $orderIds = []; // simpan UUID untuk dipakai di OrderDetailSeeder
+        // Get sample customers and menus
+        $customers = Customer::all();
+        $menus = Menu::all();
 
-        foreach (range(1, 25) as $i) {
-            $uuid = (string) Str::uuid();
-            $orderIds[] = $uuid;
-
-            DB::table('orders')->insert([
-                'order_id'      => $uuid,
-                'restaurant_id' => 1,
-                'reservation_id'=> rand(1, 10),
-                'order_type'    => $faker->randomElement(['dine-in', 'takeaway']),
-                'order_date'    => $faker->dateTime,
-                'status'        => $faker->randomElement(['pending', 'completed', 'cancelled']),
-                // Harga pasti (kelipatan 1000) 
-                'total_amount' => rand(5, 50) * 1000,
-                'created_at'    => now(),
-                'updated_at'    => now(),
-            ]);
+        if ($customers->isEmpty() || $menus->isEmpty()) {
+            return;
         }
 
-        // simpan UUID ke file sehingga bisa digunakan oleh OrderDetailSeeder
-        file_put_contents(database_path('seeders/order_ids.json'), json_encode($orderIds));
+        // Create a few sample orders
+        foreach ($customers->take(3) as $customer) {
+            $order = Order::create([
+                'order_id' => Str::uuid(),
+                'customer_id' => $customer->customer_id,
+                'restaurant_id' => 1,
+                'order_type' => 'Dine-In',
+                'order_date' => now(),
+                'total_amount' => 0,
+                'status' => 'completed',
+            ]);
+
+            // Add some menu items to the order
+            $totalAmount = 0;
+            foreach ($menus->take(2) as $menu) {
+                $quantity = rand(1, 3);
+                $subtotal = $menu->price * $quantity;
+                
+                OrderDetail::create([
+                    'order_detail_id' => null, // auto-increment
+                    'order_id' => $order->order_id,
+                    'menu_id' => $menu->menu_id,
+                    'quantity' => $quantity,
+                    'price' => $menu->price,
+                ]);
+                
+                $totalAmount += $subtotal;
+            }
+
+            $order->update(['total_amount' => $totalAmount]);
+        }
     }
 }

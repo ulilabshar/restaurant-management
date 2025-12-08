@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Menu;
 use App\Models\Customer;
+use App\Models\Loyalty;
+use App\Services\LoyaltyService;
 use App\Models\Reservation;
 use App\Models\TableRestaurant;
 use Illuminate\Http\Request;
@@ -55,10 +57,39 @@ class LandingController extends Controller
         ]);
 
         // Simpan sementara data order ke session
-        session(['order_data' => $validated]);
-        session('table_number', []);
+        // compute subtotal and detect loyalty
+        $cart = session('cart', []);
+        $subtotal = collect($cart)->sum(fn($i) => $i['price'] * $i['quantity']);
 
-        // Ambil cart dari session
+        // cari customer berdasarkan phone/email/name
+        $customer = Customer::where('phone', $validated['phone'])
+            ->orWhere('email', $validated['email'])
+            ->orWhere('name', $validated['name'])
+            ->first();
+
+        $discount = 0;
+        $loyalty = null;
+
+        if ($customer) {
+            $loyalty = $customer->loyalty;
+            if (!$loyalty) {
+                // buat loyalty default
+                $loyalty = Loyalty::create([
+                    'customer_id' => $customer->customer_id,
+                    'points' => 0,
+                    'membership_level' => 'Silver',
+                    'discount_amount' => 2000,
+                ]);
+            }
+            $discount = $loyalty->discount_amount ?? 0;
+        }
+
+        $final = max($subtotal - $discount, 0);
+
+        // Simpan data order + loyalty ke session
+        session(['order_data' => array_merge($validated, ['loyalty_discount' => $discount, 'subtotal' => $subtotal, 'final_total' => $final])]);
+
+        // Ambil cart dari session (lagi)
         $cart = session('cart', []);
 
         if (empty($cart)) {
@@ -68,6 +99,10 @@ class LandingController extends Controller
         return view('landing.orderconfirm', [
             'order' => $validated,
             'cart'  => $cart,
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'final' => $final,
+            'loyalty' => $loyalty,
         ]);
     }
 
@@ -100,7 +135,8 @@ class LandingController extends Controller
         session(['checkout_customer' => $customer]);
         session()->forget('order_data');
 
-
+        // Ambil nomor meja jika ada
+        $tableNumber = session('table_number', 'N/A');
 
         // Arahkan ke halaman pembayaran
         return redirect()->route('payment.confirm')

@@ -11,20 +11,28 @@ class Order extends Model
     use HasFactory;
 
     protected $table = 'orders';
-
     protected $primaryKey = 'order_id';
-    public $incrementing = false;      // UUID bukan auto increment
-    protected $keyType = 'string';     // UUID berbentuk string
+
+    // Konfigurasi untuk UUID
+    public $incrementing = false;
+    protected $keyType = 'string';
 
     protected $fillable = [
         'order_id',
         'restaurant_id',
+        'customer_id',
         'reservation_id',
         'order_type',
         'order_date',
         'total_amount',
-        'status',
+        'loyalty_discount',
+        'status', // e.g., 'pending', 'processing', 'completed', 'cancelled'
         'notes',
+        'table_number', // Kolom tambahan untuk pesanan Dine-In
+    ];
+
+    protected $casts = [
+        'order_date' => 'datetime',
     ];
 
     /**
@@ -41,25 +49,27 @@ class Order extends Model
         });
     }
 
-    /** RELASI **/
-    
-    public function restaurant()
-    {
-        return $this->belongsTo(Restoran::class, 'restaurant_id', 'restaurant_id');
-    }
+    // --- RELASI ---
 
-    public function reservation()
+    public function customer()
     {
-        return $this->belongsTo(Reservation::class, 'reservation_id', 'reservation_id');
+        return $this->belongsTo(Customer::class, 'customer_id', 'customer_id');
     }
 
     public function orderDetails()
     {
+        // Pesanan memiliki banyak detail item
         return $this->hasMany(OrderDetail::class, 'order_id', 'order_id');
     }
 
     public function payment()
     {
+        // Pesanan memiliki satu pembayaran
         return $this->hasOne(Payment::class, 'order_id', 'order_id');
     }
-}
+
+    public function restaurant()
+    {
+        return $this->belongsTo(Restoran::class, 'restaurant_id', 'restaurant_id');
+    }
+} 

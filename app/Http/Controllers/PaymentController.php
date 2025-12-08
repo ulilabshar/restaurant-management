@@ -16,8 +16,16 @@ use Stringable;
 
 use function Symfony\Component\Clock\now;
 
+use App\Services\LoyaltyService;
+
 class PaymentController extends Controller
 {
+    protected $loyaltyService;
+
+    public function __construct(LoyaltyService $loyaltyService)
+    {
+        $this->loyaltyService = $loyaltyService;
+    }
     public function process(Request $request)
     {
         // 🔹 Ambil data dari session
@@ -28,14 +36,39 @@ class PaymentController extends Controller
             return redirect()->route('landing.checkout')->with('error', 'Data pesanan tidak ditemukan.');
         }
 
-        // 🔹 Ambil atau buat data customer
-        $customer = Customer::firstOrCreate(
-            ['email' => $orderData['email']],
-            [
+        // 🔹 Ambil atau buat data customer — cari berdasarkan email atau nomor telepon
+        $customer = Customer::where('email', $orderData['email'])
+            ->orWhere('phone', $orderData['phone'])
+            ->first();
+
+        if (! $customer) {
+            $customer = Customer::create([
+                'email' => $orderData['email'],
                 'name'  => $orderData['name'],
-                'phone' => $orderData['phone']
-            ]
-        );
+                'phone' => $orderData['phone'],
+            ]);
+        } else {
+            // Pastikan data customer tetap up-to-date tetapi hindari konflik unik pada kolom `phone`.
+            // Selalu perbarui `name` dan `email`. Hanya perbarui `phone` jika tidak dipakai oleh customer lain.
+            $customer->name = $orderData['name'];
+            $customer->email = $orderData['email'];
+
+            $newPhone = $orderData['phone'] ?? null;
+            if (! empty($newPhone) && $newPhone !== $customer->phone) {
+                $phoneConflict = Customer::where('phone', $newPhone)
+                    ->where('customer_id', '!=', $customer->customer_id)
+                    ->first();
+
+                if (! $phoneConflict) {
+                    $customer->phone = $newPhone;
+                } else {
+                    // Jangan lakukan update phone jika sudah dipakai customer lain — catat untuk debugging
+                    Log::warning("Skip updating phone for customer {$customer->customer_id}: phone {$newPhone} already used by customer {$phoneConflict->customer_id}");
+                }
+            }
+
+            $customer->save();
+        }
 
         // 🔹 Buat reservasi otomatis berdasarkan nomor meja
         $tableNumber = session('table_number', 1); // default meja 1
@@ -54,8 +87,13 @@ class PaymentController extends Controller
         }
 
         // dd($cart);
-        // 🔹 Hitung total harga pesanan
+        // 🔹 Hitung total harga pesanan (sebelum diskon)
         $totalAmount = collect($cart)->sum(fn($item) => $item['price'] * $item['quantity']);
+
+        // 🔹 Pastikan loyalty record ada dan ambil discount (jika ada)
+        $loyaltyInfo = $this->loyaltyService->getCustomerLoyalty($customer->phone);
+        $discount = $loyaltyInfo['discount'] ?? 0;
+        $finalAmount = max($totalAmount - $discount, 0);
         // dd($totalAmount);
 
         // 🔹 Cek stok setiap produk
@@ -69,7 +107,7 @@ class PaymentController extends Controller
 
         $expiredHours = (int) config('services.payment.expired_hours', 24);
 
-        // 🔹 Simpan order ke database
+        // 🔹 Simpan order ke database (simpan loyalty_discount dan total final)
         $order = Order::create([
             'customer_id'     => $customer->customer_id,
             'restaurant_id'   => 1,
@@ -77,10 +115,9 @@ class PaymentController extends Controller
             'order_type'      => $request->order_type,
             'order_date'      => now(),
             'status'          => 'pending',
-            'total_amount'    => $totalAmount,
+            'total_amount'    => $finalAmount,
+            'loyalty_discount'=> $discount,
             'notes'           => $request->input('note'),
-            'status'  => 'pending',
-            'payment_method'  => 'virtual_account',
         ]);
 
         // 🔹 Simpan detail order items (jika relasi tersedia)
@@ -143,7 +180,7 @@ class PaymentController extends Controller
                 session(['payment' => [
                     'order'     => $order->toArray(),
                     'cart'      => $cart,
-                    'total'     => $totalAmount,
+                    'total'     => $finalAmount,
                     'va_number' => $data['data']['va_number'] ?? null,
                     'name'      => $customer->name,
                     'payment_url' => $data['data']['payment_url'] ?? null

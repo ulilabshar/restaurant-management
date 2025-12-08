@@ -20,7 +20,6 @@ class DatabaseSeeder extends Seeder
         CustomerSeeder::class,
         ReservationSeeder::class,
         OrderSeeder::class,
-        OrderDetailSeeder::class,
         PaymentSeeder::class,
         LoyaltyProgramSeeder::class,
         RoleSeeder::class,

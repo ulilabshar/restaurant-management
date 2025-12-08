@@ -12,6 +12,67 @@
 
         <div class="p-8 space-y-6">
 
+<<<<<<< HEAD
+        @if(!empty($cart))
+            <div class="border rounded-md divide-y divide-gray-200">
+                @foreach($cart as $item)
+                    <div class="flex justify-between px-4 py-3 text-left">
+                        <div>
+                            <p class="font-medium text-gray-900">{{ $item['name'] }}</p>
+                            <p class="text-sm text-gray-500">Qty: {{ $item['quantity'] }}</p>
+                        </div>
+                        <p class="font-semibold text-gray-800">
+                            Rp {{ number_format($item['price'] * $item['quantity'], 0, ',', '.') }}
+                        </p>
+                    </div>
+                @endforeach
+            </div>
+
+            <!-- Total -->
+                <div class="flex flex-col gap-2 mt-4 text-lg font-bold text-right">
+                    <div class="flex justify-between font-medium">
+                        <span>Subtotal:</span>
+                        <span>Rp {{ number_format($subtotal ?? collect($cart)->sum(fn($i) => $i['price'] * $i['quantity']), 0, ',', '.') }}</span>
+                    </div>
+
+                    <div class="flex justify-between text-green-700">
+                        <span>Diskon Loyalitas:</span>
+                        <span>- Rp {{ number_format($discount ?? 0, 0, ',', '.') }}</span>
+                    </div>
+
+                    <div class="flex justify-between text-xl font-bold">
+                        <span>Total:</span>
+                        <span>Rp {{ number_format($final ?? (collect($cart)->sum(fn($i) => $i['price'] * $i['quantity'])), 0, ',', '.') }}</span>
+                    </div>
+                </div>
+        @else
+            <p class="mt-4 text-gray-500">Keranjang kosong.</p>
+        @endif
+
+        <!-- ✅ Form Konfirmasi -->
+            <form action="{{ route('payment.process') }}" method="POST" class="mt-6">
+            @csrf
+
+                {{-- Kirim ulang values ke session/handler jika perlu --}}
+                <input type="hidden" name="subtotal" value="{{ $subtotal ?? '' }}">
+                <input type="hidden" name="loyalty_discount" value="{{ $discount ?? 0 }}">
+                <input type="hidden" name="final_total" value="{{ $final ?? '' }}">
+
+            <!-- Pilihan Dine-In / Takeaway -->
+            <div class="text-left">
+                <p class="mb-2 text-gray-700 font-semibold">Pilih Jenis Pesanan:</p>
+
+                <div class="flex flex-col gap-2">
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="order_type" value="dine-in" class="text-green-600 border-gray-300 focus:ring-green-500" required>
+                        <span class="ml-2">Dine-In (Makan di tempat)</span>
+                    </label>
+
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="order_type" value="takeaway" class="text-green-600 border-gray-300 focus:ring-green-500" required>
+                        <span class="ml-2">Takeaway (Bawa pulang)</span>
+                    </label>
+=======
             <!-- Data Pemesan -->
             <div class="grid md:grid-cols-3 gap-4 border rounded-lg p-4 bg-gray-50">
                 <div>
@@ -25,6 +86,7 @@
                 <div>
                     <p class="text-sm text-gray-500">Telepon</p>
                     <p class="font-semibold text-gray-800">{{ $order['phone'] }}</p>
+>>>>>>> 03cd72efc91d4e67c6cb4dd20764786017373f89
                 </div>
             </div>
 
