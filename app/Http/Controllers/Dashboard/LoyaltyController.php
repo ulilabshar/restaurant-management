@@ -30,6 +30,17 @@ class LoyaltyController extends Controller
             ->orderByDesc('updated_at')
             ->paginate($perPage);
         
+        // Pastikan setiap customer punya loyalty record
+        foreach ($customers as $customer) {
+            if (!$customer->loyalty) {
+                $customer->loyalty()->create([
+                    'points' => 0,
+                    'membership_level' => 'Silver',
+                    'discount_amount' => 2000,
+                ]);
+            }
+        }
+        
         if ($request->ajax()) {
             return view('Dashboard.loyalty.table', ['customers' => $customers])->render();
         }
@@ -40,9 +51,11 @@ class LoyaltyController extends Controller
     /**
      * Tampilkan detail customer & loyalty
      */
-    public function show(Customer $customer)
+    public function show(Loyalty $loyalty)
     {
-        $customer->load('loyalty', 'orders.details.menu');
+        $customer = $loyalty->customer;
+        $customer->load('orders.orderDetails.menu');
+        
         return view('Dashboard.loyalty.show', compact('customer'));
     }
 

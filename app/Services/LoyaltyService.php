@@ -60,14 +60,16 @@ class LoyaltyService
     }
 
     /**
-     * Tambah poin loyalty setelah checkout (10 poin per Rp 1000)
+     * Tambah poin loyalty setelah checkout (1 poin per Rp 10.000)
      */
     public function addPoints($customerId, $orderTotal)
     {
         $loyalty = Loyalty::where('customer_id', $customerId)->first();
 
         if ($loyalty) {
-            $newPoints = $loyalty->points + floor($orderTotal / 1000) * 10;
+            // 1 poin per Rp 10.000
+            $pointsToAdd = (int) floor($orderTotal / 10000);
+            $newPoints = $loyalty->points + $pointsToAdd;
             $loyalty->update(['points' => $newPoints]);
 
             // Update membership level otomatis

@@ -4,27 +4,21 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Order extends Model
 {
     use HasFactory;
 
-    /**
-     * Nama tabel yang digunakan.
-     */
     protected $table = 'orders';
-
-    /**
-     * Primary key tabel.
-     */
     protected $primaryKey = 'order_id';
-    public $incrementing = true;
-    protected $keyType = 'int';
 
-    /**
-     * Kolom yang boleh diisi secara massal.
-     */
+    // Konfigurasi untuk UUID
+    public $incrementing = false;
+    protected $keyType = 'string';
+
     protected $fillable = [
+        'order_id',
         'restaurant_id',
         'customer_id',
         'reservation_id',
@@ -32,46 +26,50 @@ class Order extends Model
         'order_date',
         'total_amount',
         'loyalty_discount',
-        'status',
+        'status', // e.g., 'pending', 'processing', 'completed', 'cancelled'
+        'notes',
+        'table_number', // Kolom tambahan untuk pesanan Dine-In
+    ];
+
+    protected $casts = [
+        'order_date' => 'datetime',
     ];
 
     /**
-     * Relasi ke Customer (Many to One)
+     * Auto-generate UUID saat create
      */
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($model) {
+            if (!$model->order_id) {
+                $model->order_id = (string) Str::uuid();
+            }
+        });
+    }
+
+    // --- RELASI ---
+
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id', 'customer_id');
     }
 
-    /**
-     * Relasi ke Restaurant (Many to One)
-     */
+    public function orderDetails()
+    {
+        // Pesanan memiliki banyak detail item
+        return $this->hasMany(OrderDetail::class, 'order_id', 'order_id');
+    }
+
+    public function payment()
+    {
+        // Pesanan memiliki satu pembayaran
+        return $this->hasOne(Payment::class, 'order_id', 'order_id');
+    }
+
     public function restaurant()
     {
         return $this->belongsTo(Restoran::class, 'restaurant_id', 'restaurant_id');
     }
-
-    /**
-     * Relasi ke Reservation (One to One - optional)
-     */
-    public function reservation()
-    {
-        return $this->belongsTo(Reservation::class, 'reservation_id', 'reservation_id');
-    }
-
-    /**
-     * Relasi ke OrderDetail (One to Many)
-     */
-    public function orderDetails()
-    {
-        return $this->hasMany(OrderDetail::class, 'order_id', 'order_id');
-    }
-
-    /**
-     * Relasi ke Payment (One to One)
-     */
-    public function payment()
-    {
-        return $this->hasOne(Payment::class, 'order_id', 'order_id');
-    }
-}
+} 

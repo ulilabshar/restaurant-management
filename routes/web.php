@@ -116,11 +116,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::middleware('role:admin,manager')->group(function () {
 
             // ===================================================
-            // 🔹 PENAMBAHAN RUTE KUSTOM UNTUK 'confirmDelete'
+            // 🔹 PENAMBAHAN RUTE KUSTOM
             // 🔹 Rute ini HARUS diletakkan SEBELUM `Route::resources`
             // ===================================================
             Route::get('table/{table}/delete', [TableController::class, 'confirmDelete'])
                  ->name('table.confirmDelete');
+            
+            Route::patch('loyalty/{customer}/update-points', [LoyaltyController::class, 'updatePoints'])
+                 ->name('loyalty.updatePoints');
 
 
             // --- KODE ASLI ANDA (Tidak Dihapus) ---

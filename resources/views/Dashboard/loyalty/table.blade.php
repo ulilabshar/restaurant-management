@@ -36,7 +36,7 @@
         </td>
         <td class="px-6 py-4 text-center">
             <div class="flex justify-center space-x-2">
-                <a href="{{ route('Dashboard.loyalty.show', $customer) }}" class="py-2 px-3 bg-blue-500 text-white rounded text-sm">Detail</a>
+                <a href="{{ route('Dashboard.loyalty.show', $customer->loyalty ?? $customer) }}" class="py-2 px-3 bg-blue-500 text-white rounded text-sm">Detail</a>
             </div>
         </td>
     </tr>
