@@ -36,14 +36,25 @@ class PaymentController extends Controller
             return redirect()->route('landing.checkout')->with('error', 'Data pesanan tidak ditemukan.');
         }
 
-        // 🔹 Ambil atau buat data customer
-        $customer = Customer::firstOrCreate(
-            ['email' => $orderData['email']],
-            [
+        // 🔹 Ambil atau buat data customer — cari berdasarkan email atau nomor telepon
+        $customer = Customer::where('email', $orderData['email'])
+            ->orWhere('phone', $orderData['phone'])
+            ->first();
+
+        if (! $customer) {
+            $customer = Customer::create([
+                'email' => $orderData['email'],
                 'name'  => $orderData['name'],
-                'phone' => $orderData['phone']
-            ]
-        );
+                'phone' => $orderData['phone'],
+            ]);
+        } else {
+            // Pastikan data customer tetap up-to-date (tidak menyebabkan duplikasi)
+            $customer->update([
+                'email' => $orderData['email'],
+                'name'  => $orderData['name'],
+                'phone' => $orderData['phone'],
+            ]);
+        }
 
         // 🔹 Buat reservasi otomatis berdasarkan nomor meja
         $tableNumber = session('table_number', 1); // default meja 1
